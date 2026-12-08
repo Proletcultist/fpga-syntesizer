@@ -1,0 +1,40 @@
+
+PROJECT := fpga-syntesizer
+DEVICE  := GW5A-LV25MG121NC1/I0
+FAMILY  := GW5A-25A
+BOARD   := tangprimer25k
+TOP     := blink_led
+
+SRC    := src/$(TOP).sv
+CST    := constraints/pins.cst
+BUILD  := build
+
+bitstream: 
+
+$(BUILD):
+	mkdir -p $@
+
+$(BUILD)/$(PROJECT).json: $(SRC) | $(BUILD)
+	yosys -p "read_verilog -sv $<; synth_gowin -json $@ -top $(TOP)"
+
+$(BUILD)/$(PROJECT)_pnr.json: $(BUILD)/$(PROJECT).json $(CST) | $(BUILD)
+	nextpnr-himbaechel \
+		--json       $< \
+		--write      $@ \
+		--device     $(DEVICE) \
+		--vopt family=$(FAMILY) \
+		--vopt cst=$(CST) \
+		--vopt sspi_as_gpio
+
+$(BUILD)/$(PROJECT).fs: $(BUILD)/$(PROJECT)_pnr.json
+	gowin_pack -d $(FAMILY) -o $@ --sspi_as_gpio $<
+
+prog: bitstream
+	openFPGALoader -b $(BOARD) -f $(BUILD)/$(PROJECT).fs
+
+prog-sram: bitstream
+	openFPGALoader -b $(BOARD) -m $(BUILD)/$(PROJECT).fs
+
+bitstream: $(BUILD)/$(PROJECT).fs
+
+.PHONY: bitstream prog prog-stam
