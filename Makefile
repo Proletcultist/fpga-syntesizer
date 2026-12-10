@@ -15,7 +15,7 @@ $(BUILD):
 	mkdir -p $@
 
 $(BUILD)/$(PROJECT).json: $(SRC) | $(BUILD)
-	yosys -p "read_verilog -sv $(SRC); synth_gowin -json $@ -top $(TOP)"
+	yosys -m slang -p "read_slang $(SRC); synth_gowin -json $@ -top $(TOP)"
 
 $(BUILD)/$(PROJECT)_pnr.json: $(BUILD)/$(PROJECT).json $(CST) | $(BUILD)
 	nextpnr-himbaechel \

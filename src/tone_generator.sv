@@ -13,17 +13,23 @@ module tone_generator (
 
 
     localparam PHASE_INC = 32'd8589934;
-    
-    logic signed [23:0] sine_table [0:255];
-    
-    initial begin
+
+    typedef logic signed [23:0] sines_t [0:255];
+
+    function automatic sines_t calc_sine_table();
+        sines_t ret;
+
         for (int i = 0; i < 256; i++) begin
-            real angle = 2.0 * 3.14159265358979323846 * i / 256.0;
-            real sin_val = $sin(angle);
-            int scaled = $rtoi(sin_val * 8388607.0);
-            sine_table[i] = scaled[23:0];
+            automatic real angle = 2.0 * 3.14159265358979323846 * $itor(i) / 256.0;
+            automatic real sin_val = $sin(angle);
+            automatic int scaled = $rtoi(sin_val * 8388607.0);
+            ret[i] = scaled[23:0];
         end
-    end
+
+        return ret;
+    endfunction
+    
+    localparam sines_t sine_table = calc_sine_table();
     
     logic [31:0] phase_acc;
     always_ff @(posedge axis_clk) begin
