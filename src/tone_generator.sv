@@ -11,7 +11,7 @@ module tone_generator (
     input  logic        tx_axis_s_ready
 );
 
-    localparam PHASE_INC = 32'd31754738;
+    localparam PHASE_INC = 32'd19531250;
 
     logic signed [23:0] sine_table [0:255];
 
