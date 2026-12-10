@@ -12,7 +12,7 @@ module tone_generator (
 );
 
 
-    localparam PHASE_INC = 32'd8589934;
+    localparam PHASE_INC = 32'd31754738;
 
     typedef logic signed [23:0] sines_t [0:255];
 
