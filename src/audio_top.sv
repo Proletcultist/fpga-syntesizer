@@ -6,7 +6,6 @@ module audio_top (
     input  logic rst,     
     output logic led,     
     
-    // Выходы на PMOD-AUDIO
     output logic pmod_mclk,
     output logic pmod_lrck,
     output logic pmod_sclk,
@@ -43,7 +42,6 @@ module audio_top (
         .tx_lrck(pmod_lrck),
         .tx_sclk(pmod_sclk),
         .tx_sdout(pmod_sdout),
-        // Заглушки для неиспользуемых RX портов
         .rx_axis_m_data(),
         .rx_axis_m_valid(),
         .rx_axis_m_ready(1'b0),
