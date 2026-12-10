@@ -303,24 +303,15 @@ module tone_generator (
                     if (tx_axis_s_ready) begin
                         tx_axis_s_data <= {8'b0, current_sample};
                         tx_axis_s_valid <= 1'b1;
-                        tx_axis_s_last <= 1'b0;
-                        state <= SEND_LEFT;
+                        tx_axis_s_last <= 1'b0;  
+                        state <= SEND_RIGHT;   
                     end
                 end
-                
-                SEND_LEFT: begin
+                SEND_RIGHT: begin
                     if (tx_axis_s_ready) begin
                         tx_axis_s_data <= {8'b0, current_sample};
                         tx_axis_s_valid <= 1'b1;
-                        tx_axis_s_last <= 1'b1; 
-                        state <= SEND_RIGHT;
-                    end
-                end
-                
-                SEND_RIGHT: begin
-                    if (tx_axis_s_ready) begin
-                        tx_axis_s_valid <= 1'b0;
-                        tx_axis_s_last <= 1'b0;
+                        tx_axis_s_last <= 1'b1;
                         state <= IDLE;
                     end
                 end
