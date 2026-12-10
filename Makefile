@@ -3,9 +3,9 @@ PROJECT := fpga-syntesizer
 DEVICE  := GW5A-LV25MG121NC1/I0
 FAMILY  := GW5A-25A
 BOARD   := tangprimer25k
-TOP     := blink_led
+TOP     := audio_top
 
-SRC    := src/$(TOP).sv
+SRC    := src/$(TOP).sv src/tone_generator.sv src/axis_i2s2.sv
 CST    := constraints/pins.cst
 BUILD  := build
 
@@ -15,7 +15,7 @@ $(BUILD):
 	mkdir -p $@
 
 $(BUILD)/$(PROJECT).json: $(SRC) | $(BUILD)
-	yosys -p "read_verilog -sv $<; synth_gowin -json $@ -top $(TOP)"
+	yosys -p "read_verilog -sv $(SRC); synth_gowin -json $@ -top $(TOP)"
 
 $(BUILD)/$(PROJECT)_pnr.json: $(BUILD)/$(PROJECT).json $(CST) | $(BUILD)
 	nextpnr-himbaechel \
