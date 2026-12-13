@@ -15,7 +15,7 @@ $(BUILD):
 	mkdir -p $@
 
 $(BUILD)/$(PROJECT).json: $(SRC) | $(BUILD)
-	yosys -m slang -p "read_slang $(SRC); synth_gowin -json $@ -top $(TOP)"
+	yosys -m slang -p "read_slang --ignore-unknown-modules $(SRC); synth_gowin -json $@ -top $(TOP)"
 
 $(BUILD)/$(PROJECT)_pnr.json: $(BUILD)/$(PROJECT).json $(CST) | $(BUILD)
 	nextpnr-himbaechel \
@@ -37,4 +37,4 @@ prog-sram: bitstream
 
 bitstream: $(BUILD)/$(PROJECT).fs
 
-.PHONY: bitstream prog prog-stam
+.PHONY: bitstream prog prog-sram
