@@ -17,3 +17,15 @@ IO_PORT "tx_sclk"  IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
 
 IO_LOC "tx_sdout" G5;
 IO_PORT "tx_sdout" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+
+// small led&key tm chip select
+// IO_LOC  "tm_cs" L5;
+// IO_PORT "tm_cs" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+
+// small led&key tm clock
+// IO_LOC  "tm_clk" K11;
+// IO_PORT "tm_clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+
+// small led&key tm dio
+// IO_LOC  "tm_dio" E11;
+// IO_PORT "tm_dio" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8 BANK_VCCIO=3.3;
