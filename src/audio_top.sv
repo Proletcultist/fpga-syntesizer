@@ -47,18 +47,25 @@ module audio_top (
     
     logic [24:0] time_cnt = 25'd0;
     logic [2:0] note_sel = 3'd0; 
+    logic        direction = 1'b1;
 
     always_ff @(posedge axis_clk) begin
         if (!sys_rst_n) begin
-            time_cnt <= 25'd0;
-            note_sel <= 3'd0;
+            time_cnt  <= 25'd0;
+            note_sel  <= 3'd0;
+            direction <= 1'b1;
         end else begin
             if (time_cnt == 25'd99_999_999) begin
                 time_cnt <= 25'd0;
-                if (note_sel == 3'd6)
-                    note_sel <= 3'd0; 
-                else
-                    note_sel <= note_sel + 3'd1;
+                if (note_sel == 3'd6) begin
+                    note_sel  <= 3'd5;
+                    direction <= 1'b0; 
+                end else if (note_sel == 3'd0) begin
+                    note_sel  <= 3'd1;
+                    direction <= 1'b1; 
+                end else begin
+                    note_sel <= direction ? (note_sel + 3'd1) : (note_sel - 3'd1);
+                end
             end else begin
                 time_cnt <= time_cnt + 25'd1;
             end
