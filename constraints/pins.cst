@@ -3,13 +3,17 @@
 // Idle=LOW, press=HIGH. See apicula primer25k.cst and Sipeed official examples.
 
 // 27 MHz onboard oscillator (GCLKT_10B)
-IO_LOC "clk" E2;
-IO_PORT "clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=OFF BANK_VCCIO=3.3;
+IO_LOC "clk_in" E2;
+IO_PORT "clk_in" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=OFF BANK_VCCIO=3.3;
 
-// Button S1 (H11) — active-high reset (PULL_MODE=DOWN: idle=0, pressed=1)
-IO_LOC "rst" H11;
-IO_PORT "rst" IO_TYPE=LVCMOS33 PULL_MODE=DOWN DRIVE=OFF BANK_VCCIO=3.3;
+IO_LOC "tx_mclk"  J5;
+IO_PORT "tx_mclk"  IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
 
-// LED output — onboard READY LED (green, active-HIGH)
-IO_LOC "led" E8;
-IO_PORT "led" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC "tx_lrck"  H7;
+IO_PORT "tx_lrck"  IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+
+IO_LOC "tx_sclk"  G8;
+IO_PORT "tx_sclk"  IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+
+IO_LOC "tx_sdout" G5;
+IO_PORT "tx_sdout" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
