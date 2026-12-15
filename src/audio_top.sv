@@ -55,7 +55,7 @@ module audio_top (
             note_sel  <= 3'd0;
             direction <= 1'b1;
         end else begin
-            if (time_cnt == 25'd99_999_999) begin
+            if (time_cnt == 25'd24_999_999) begin
                 time_cnt <= 25'd0;
                 if (note_sel == 3'd6) begin
                     note_sel  <= 3'd5;
