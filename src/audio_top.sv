@@ -2,26 +2,21 @@
 `default_nettype none
 
 module audio_top (
-    input  logic clk_in,      // Tang Primer 25K onboard oscillator (Pin E2)
+    input  logic clk_in,  
 
-    // Pmod I2S2 DAC outputs -> G5, G8, H7, J5
     output logic tx_mclk,
     output logic tx_lrck,
     output logic tx_sclk,
     output logic tx_sdout
 );
 
-    // -------------------------------------------------------------------------
-    // 1. Divide input clock by 2 (works for both 50 MHz -> 25 MHz and 27 MHz -> 13.5 MHz)
-    // -------------------------------------------------------------------------
+
     logic axis_clk = 1'b0;
     always_ff @(posedge clk_in) begin
         axis_clk <= ~axis_clk;
     end
 
-    // -------------------------------------------------------------------------
-    // 2. Simple Power-On Reset (releases after 255 clock cycles)
-    // -------------------------------------------------------------------------
+
     logic [7:0] por_cnt   = 8'd0;
     logic       sys_rst_n = 1'b0;
 
@@ -34,9 +29,6 @@ module audio_top (
         end
     end
 
-    // -------------------------------------------------------------------------
-    // 3. Test Tone Generator (AXI4-Stream Master)
-    // -------------------------------------------------------------------------
     logic [31:0] tx_axis_s_data;
     logic        tx_axis_s_valid;
     logic        tx_axis_s_ready;
@@ -44,6 +36,48 @@ module audio_top (
 
     logic [6:0]  tone_cnt  = 7'd0;
     logic        tone_sign = 1'b0;
+
+    localparam logic [6:0] NOTE_C = 7'd92; //до
+    localparam logic [6:0] NOTE_D = 7'd82; //ре
+    localparam logic [6:0] NOTE_E = 7'd73; //ми
+    localparam logic [6:0] NOTE_F = 7'd69; //фа
+    localparam logic [6:0] NOTE_G = 7'd61; //соль
+    localparam logic [6:0] NOTE_A = 7'd55; //ля
+    localparam logic [6:0] NOTE_B = 7'd49; //си
+    
+    logic [24:0] time_cnt = 25'd0;
+    logic [2:0] note_sel = 3'd0; 
+
+    always_ff @(posedge axis_clk) begin
+        if (!sys_rst_n) begin
+            time_cnt <= 25'd0;
+            note_sel <= 3'd0;
+        end else begin
+            if (time_cnt == 25'd24_999_999) begin
+                time_cnt <= 25'd0;
+                if (note_sel == 3'd6)
+                    note_sel <= 3'd0; 
+                else
+                    note_sel <= note_sel + 3'd1;
+            end else begin
+                time_cnt <= time_cnt + 25'd1;
+            end
+        end
+    end
+
+    logic [6:0] tone_threshold;
+    always_comb begin
+        case (note_sel)
+            3'd0: tone_threshold = NOTE_C;
+            3'd1: tone_threshold = NOTE_D;
+            3'd2: tone_threshold = NOTE_E;
+            3'd3: tone_threshold = NOTE_F;
+            3'd4: tone_threshold = NOTE_G;
+            3'd5: tone_threshold = NOTE_A;
+            3'd6: tone_threshold = NOTE_B;
+            default: tone_threshold = NOTE_C;
+        endcase
+    end
 
     localparam logic [23:0] AMP_POS = 24'h100000;
     localparam logic [23:0] AMP_NEG = 24'hF00000;
@@ -60,7 +94,7 @@ module audio_top (
             tx_axis_s_last <= ~tx_axis_s_last;
 
             if (tx_axis_s_last) begin
-                if (tone_cnt == 7'd49) begin
+                if (tone_cnt == tone_threshold) begin
                     tone_cnt  <= 7'd0;
                     tone_sign <= ~tone_sign;
                 end else begin
@@ -70,9 +104,6 @@ module audio_top (
         end
     end
 
-    // -------------------------------------------------------------------------
-    // 4. Digilent axis_i2s2 Instantiation
-    // -------------------------------------------------------------------------
     axis_i2s2 u_axis_i2s2 (
         .axis_clk        (axis_clk),
         .axis_resetn     (sys_rst_n),
