@@ -16,7 +16,7 @@ module tm1638(
     output logic dio_out
     );
 
-    localparam CLK_DIV = 5; // 27 MHz / 2^5 = 843.75 KHz
+    localparam CLK_DIV = 6; // 27 MHz / 2^6 = 421.88 KHz
     localparam CLK_DIV1 = CLK_DIV - 1;
 
     typedef enum logic [1:0] {
