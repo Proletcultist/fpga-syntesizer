@@ -5,7 +5,7 @@ FAMILY  := GW5A-25A
 BOARD   := tangprimer25k
 TOP     := audio_top
 
-SRC    := src/$(TOP).sv src/tone_generator.sv src/axis_i2s2.sv
+SRC    := src/$(TOP).sv src/melody_player.sv src/axis_i2s2.sv
 CST    := constraints/pins.cst
 BUILD  := build
 
