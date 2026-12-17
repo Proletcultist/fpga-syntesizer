@@ -3,7 +3,7 @@
 
 module audio_top (
     input  logic clk_in,  
-
+    //input  logic [2:0] octave, (раскомментить, когда сделаем приём октавы с кнопки)
     output logic tx_mclk,
     output logic tx_lrck,
     output logic tx_sclk,
@@ -34,17 +34,9 @@ module audio_top (
     logic        tx_axis_s_ready;
     logic        tx_axis_s_last;
 
-    logic [6:0]  tone_cnt  = 7'd0;
+    logic [9:0]  tone_cnt  = 10'd0;
     logic        tone_sign = 1'b0;
 
-    localparam logic [6:0] NOTE_C = 7'd92; //до
-    localparam logic [6:0] NOTE_D = 7'd82; //ре
-    localparam logic [6:0] NOTE_E = 7'd73; //ми
-    localparam logic [6:0] NOTE_F = 7'd69; //фа
-    localparam logic [6:0] NOTE_G = 7'd61; //соль
-    localparam logic [6:0] NOTE_A = 7'd55; //ля
-    localparam logic [6:0] NOTE_B = 7'd49; //си
-    
     logic [24:0] time_cnt = 25'd0;
     logic [2:0] note_sel = 3'd0; 
     logic        direction = 1'b1;
@@ -72,19 +64,15 @@ module audio_top (
         end
     end
 
-    logic [6:0] tone_threshold;
-    always_comb begin
-        case (note_sel)
-            3'd0: tone_threshold = NOTE_C;
-            3'd1: tone_threshold = NOTE_D;
-            3'd2: tone_threshold = NOTE_E;
-            3'd3: tone_threshold = NOTE_F;
-            3'd4: tone_threshold = NOTE_G;
-            3'd5: tone_threshold = NOTE_A;
-            3'd6: tone_threshold = NOTE_B;
-            default: tone_threshold = NOTE_C;
-        endcase
-    end
+    logic [2:0] octave;
+    assign octave = direction ? 3'd4 : 3'd5;
+    logic [9:0] tone_threshold;
+
+    note_selector u_note_selector (
+        .octave   (octave),
+        .note     (note_sel),
+        .threshold(tone_threshold)
+    );
 
     localparam logic [23:0] AMP_POS = 24'h100000;
     localparam logic [23:0] AMP_NEG = 24'hF00000;
@@ -95,17 +83,17 @@ module audio_top (
     always_ff @(posedge axis_clk) begin
         if (!sys_rst_n) begin
             tx_axis_s_last <= 1'b0;
-            tone_cnt       <= 7'd0;
+            tone_cnt       <= 10'd0;
             tone_sign      <= 1'b0;
         end else if (tx_axis_s_valid && tx_axis_s_ready) begin
             tx_axis_s_last <= ~tx_axis_s_last;
 
             if (tx_axis_s_last) begin
                 if (tone_cnt == tone_threshold) begin
-                    tone_cnt  <= 7'd0;
+                    tone_cnt  <= 10'd0;
                     tone_sign <= ~tone_sign;
                 end else begin
-                    tone_cnt <= tone_cnt + 7'd1;
+                    tone_cnt <= tone_cnt + 10'd1;
                 end
             end
         end
