@@ -3,6 +3,7 @@
 
 module melody_player (
     input  logic clk_in,
+    input  logic en,            // 1 = play note, 0 = digital silence
     input  logic  [2:0] note,   // 0=C(до), 1=D(ре), 2=E(ми), 3=F(фа), 4=G(соль), 5=A(ля), 6=B(си)
     input  logic  [2:0] octave, // Текущая октава C4 - первая
     output logic tx_mclk,
@@ -64,25 +65,31 @@ module melody_player (
     logic tx_axis_s_last;
     logic [9:0] tone_cnt = 10'd0;
     logic tone_sign = 1'b0;
+    logic en_axis   = 1'b0;
 
     localparam logic [23:0] AMP_POS = 24'h100000;
     localparam logic [23:0] AMP_NEG = 24'hF00000;
 
-    assign tx_axis_s_data = {8'h00, (tone_sign ? AMP_POS : AMP_NEG)};
+    assign tx_axis_s_data = en_axis ? {8'h00, (tone_sign ? AMP_POS : AMP_NEG)} : 32'h0000_0000;
 
     always_ff @(posedge axis_clk) begin
         if (!sys_rst_n) begin
             tx_axis_s_last <= 1'b0;
             tone_cnt       <= 10'd0;
             tone_sign      <= 1'b0;
-        end else if (tx_axis_s_valid && tx_axis_s_ready) begin
-            tx_axis_s_last <= ~tx_axis_s_last;
-            if (tx_axis_s_last) begin
-                if (tone_cnt == tone_threshold) begin
-                    tone_cnt  <= 10'd0;
-                    tone_sign <= ~tone_sign;
-                end else begin
-                    tone_cnt <= tone_cnt + 10'd1;
+            en_axis        <= 1'b0;
+        end else begin
+            en_axis <= en;
+
+            if (tx_axis_s_valid && tx_axis_s_ready) begin
+                tx_axis_s_last <= ~tx_axis_s_last;
+                if (tx_axis_s_last) begin
+                    if (tone_cnt >= tone_threshold) begin
+                        tone_cnt  <= 10'd0;
+                        tone_sign <= ~tone_sign;
+                    end else begin
+                        tone_cnt <= tone_cnt + 10'd1;
+                    end
                 end
             end
         end

@@ -3,9 +3,15 @@ PROJECT := fpga-syntesizer
 DEVICE  := GW5A-LV25MG121NC1/I0
 FAMILY  := GW5A-25A
 BOARD   := tangprimer25k
-TOP     := audio_top
+TOP     := synth_top
 
-SRC    := src/$(TOP).sv src/melody_player.sv src/axis_i2s2.sv
+SRC    := src/$(TOP).sv \
+		  src/melody_player.sv \
+		  src/axis_i2s2.sv \
+		  src/led_n_key/tm1638.sv \
+		  src/led_n_key/8_b_led_n_key.sv \
+		  src/led_n_key/16_b_led_n_key.sv \
+		  src/key_debouncer.sv 
 CST    := constraints/pins.cst
 BUILD  := build
 
