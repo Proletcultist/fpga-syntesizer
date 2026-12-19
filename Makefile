@@ -11,7 +11,8 @@ SRC    := src/$(TOP).sv \
 		  src/led_n_key/tm1638.sv \
 		  src/led_n_key/8_b_led_n_key.sv \
 		  src/led_n_key/16_b_led_n_key.sv \
-		  src/key_debouncer.sv 
+		  src/key_debouncer.sv \
+		  src/note_recorder.sv
 CST    := constraints/pins.cst
 BUILD  := build
 
