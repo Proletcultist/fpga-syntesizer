@@ -137,6 +137,12 @@ module synth_top #(
     mode_t mode;
     logic [2:0] octave;
 
+    logic rec_clear;
+    logic rec_push;
+
+    assign rec_clear = btn_rec; // Entering (or re-entering) Record clears buffer
+    assign rec_push  = (mode == MODE_REC) && (|s_keys_16b_rise);
+
     always_ff @(posedge clk) begin
         if (rst) begin
             mode            <= MODE_IDLE;
@@ -147,6 +153,14 @@ module synth_top #(
             keys_8b_prev    <= keys_8b;
             s_keys_16b_prev <= s_keys_16b;
 
+            if (btn_idle) begin
+                mode <= MODE_IDLE;
+            end else if (btn_rec) begin
+                mode <= MODE_REC;
+            end else if (btn_play) begin
+                mode <= MODE_PLAY;
+            end
+
             if (btn_oct_down && (octave > 3'd1)) begin
                 octave <= octave - 3'd1;
             end else if (btn_oct_up && (octave < 3'd6)) begin
@@ -155,17 +169,44 @@ module synth_top #(
         end
     end
 
+    // Sequence recording/playing
+    localparam int SLOT_W = $clog2(MAX_SLOTS + 1);
+
+    logic [6:0] play_btns;
+    logic [SLOT_W-1:0] seq_count;
+    logic [SLOT_W-1:0] play_step;
+
+    note_recorder #(
+        .MAX_SLOTS   (MAX_SLOTS),
+        .STEP_CYCLES (CLK_FREQ_HZ / 10 * 4), // 400 ms per note
+        .GATE_CYCLES (CLK_FREQ_HZ / 100 * 32) // 320 ms on, 80 ms gap
+    ) u_recorder (
+        .clk       (clk),
+        .rst       (rst),
+        .clear     (rec_clear),
+        .push      (rec_push),
+        .btn_in    (s_keys_16b_rise),
+        .play_en   (mode == MODE_PLAY),
+        .play_btns (play_btns),
+        .count     (seq_count),
+        .play_step (play_step)
+    );
+
+    // Multiplex live keys vs simulated recorded keys
+    logic [6:0] active_btns;
+    assign active_btns = (mode == MODE_PLAY) ? play_btns : s_keys_16b;
+
     // Prioritize notes
     logic [2:0] active_note;
     always_comb begin
         note_active = 1'b1;
-        if (s_keys_16b[0]) active_note = 3'd0; // S1 -> C (1)
-        else if (s_keys_16b[1]) active_note = 3'd1; // S2 -> D (2)
-        else if (s_keys_16b[2]) active_note = 3'd2; // S3 -> E (3)
-        else if (s_keys_16b[3]) active_note = 3'd3; // S4 -> F (4)
-        else if (s_keys_16b[4]) active_note = 3'd4; // S5 -> G (5)
-        else if (s_keys_16b[5]) active_note = 3'd5; // S6 -> A (6)
-        else if (s_keys_16b[6]) active_note = 3'd6; // S7 -> B (7)
+        if (active_btns[0]) active_note = 3'd0; // S1 -> C (1)
+        else if (active_btns[1]) active_note = 3'd1; // S2 -> D (2)
+        else if (active_btns[2]) active_note = 3'd2; // S3 -> E (3)
+        else if (active_btns[3]) active_note = 3'd3; // S4 -> F (4)
+        else if (active_btns[4]) active_note = 3'd4; // S5 -> G (5)
+        else if (active_btns[5]) active_note = 3'd5; // S6 -> A (6)
+        else if (active_btns[6]) active_note = 3'd6; // S7 -> B (7)
         else begin
             note_active = 1'b0;
             active_note = 3'd0;
@@ -271,10 +312,18 @@ module synth_top #(
     end
 
     // 16B display
+    logic [SLOT_W-1:0] left_num;
+    logic [3:0] left_tens, left_ones;
+
+    assign left_num = (mode == MODE_PLAY) ? play_step : seq_count;
+    assign left_tens = 4'(left_num / 10);
+    assign left_ones = 4'(left_num % 10);
+
     logic              note_active_shown;
     logic [2:0]        note_shown;
     mode_t             mode_shown_16b;
     logic              init_16b;
+    logic [SLOT_W-1:0] left_num_shown;
 
     always_ff @(posedge clk) begin
         if (rst) begin
@@ -284,16 +333,22 @@ module synth_top #(
             note_shown        <= 3'd0;
             mode_shown_16b    <= MODE_IDLE;
             init_16b          <= 1'b1;
+            left_num_shown    <= '0;
         end else begin
             ready_16b <= 1'b0;
 
             if (!busy_16b && (init_16b ||
                               (note_active != note_active_shown) ||
                               (active_note != note_shown) ||
-                              (mode        != mode_shown_16b))) begin
-
-                digits_16b[0] <= SEG_BLK;
-                digits_16b[1] <= SEG_BLK;
+                              (mode        != mode_shown_16b) ||
+                              (left_num    != left_num_shown))) begin
+                if (mode == MODE_IDLE) begin
+                    digits_16b[0] <= SEG_BLK;
+                    digits_16b[1] <= SEG_BLK;
+                end else begin
+                    digits_16b[0] <= dec_to_7seg(left_tens);
+                    digits_16b[1] <= dec_to_7seg(left_ones);
+                end
 
                 digits_16b[2] <= SEG_BLK;
                 digits_16b[3] <= SEG_BLK;
@@ -307,6 +362,7 @@ module synth_top #(
                 mode_shown_16b    <= mode;
                 init_16b          <= 1'b0;
                 ready_16b         <= 1'b1;
+                left_num_shown    <= left_num;
             end
         end
     end
