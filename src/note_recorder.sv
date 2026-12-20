@@ -8,12 +8,15 @@ module note_recorder #(
 
     input  logic clear,
     input  logic push,
-    input  logic [6:0] btn_in, // Buttons state to record
+    input  logic [2:0] note_in,
+    input  logic [2:0] octave_in,
 
     input  logic play_en,
-    output logic [6:0] play_btns, // Simulated buttons press
+    output logic play_active,
+    output logic [2:0] play_note,
+    output logic [2:0] play_octave,
 
-    output logic [$clog2(MAX_SLOTS+1)-1:0] count, // Number of stored slots 
+    output logic [$clog2(MAX_SLOTS+1)-1:0] count, // Number of stored slots
     output logic [$clog2(MAX_SLOTS+1)-1:0] play_step // Current step
 );
 
@@ -21,28 +24,26 @@ module note_recorder #(
     localparam int PTR_W = $clog2(MAX_SLOTS);
     localparam int TIMER_W = $clog2(STEP_CYCLES + 1);
 
-    logic [6:0] slots [0:MAX_SLOTS-1];
+    logic [5:0] slots [0:MAX_SLOTS-1];
     logic [PTR_W-1:0] read_ptr;
     logic [TIMER_W-1:0] beat_timer;
     logic play_en_prev;
 
     always_comb begin
-        if (play_en && (count != '0) && (beat_timer < TIMER_W'(GATE_CYCLES))) begin
-            play_btns = slots[read_ptr];
-        end else begin
-            play_btns = 7'b0;
-        end
+        play_octave = slots[read_ptr][5:3];
+        play_note = slots[read_ptr][2:0];
+        play_active = play_en && (count != '0) && (beat_timer < TIMER_W'(GATE_CYCLES));
     end
 
     always_ff @(posedge clk) begin
         if (rst) begin
-            count        <= '0;
-            read_ptr     <= '0;
-            play_step    <= '0;
-            beat_timer   <= '0;
+            count <= '0;
+            read_ptr <= '0;
+            play_step <= '0;
+            beat_timer <= '0;
             play_en_prev <= 1'b0;
             for (int i = 0; i < MAX_SLOTS; i++) begin
-                slots[i] <= 7'b0;
+                slots[i] <= 6'b0;
             end
         end else begin
             play_en_prev <= play_en;
@@ -50,7 +51,7 @@ module note_recorder #(
             if (clear) begin
                 count <= '0;
             end else if (push) begin
-                slots[0] <= btn_in;
+                slots[0] <= {octave_in, note_in};
                 for (int i = 1; i < MAX_SLOTS; i++) begin
                     slots[i] <= slots[i-1];
                 end
@@ -61,19 +62,19 @@ module note_recorder #(
 
             if (!play_en || (count == '0)) begin
                 beat_timer <= '0;
-                play_step <= '0;
-                read_ptr <= (count != '0) ? PTR_W'(count - 1'b1) : '0;
+                play_step  <= '0;
+                read_ptr   <= (count != '0) ? PTR_W'(count - 1'b1) : '0;
             end else if (!play_en_prev) begin
                 beat_timer <= '0;
-                read_ptr <= PTR_W'(count - 1'b1);
-                play_step <= CNT_W'(1);
+                read_ptr   <= PTR_W'(count - 1'b1);
+                play_step  <= CNT_W'(1);
             end else if (beat_timer == TIMER_W'(STEP_CYCLES - 1)) begin
                 beat_timer <= '0;
                 if (read_ptr == '0) begin
-                    read_ptr <= PTR_W'(count - 1'b1);
+                    read_ptr  <= PTR_W'(count - 1'b1);
                     play_step <= CNT_W'(1);
                 end else begin
-                    read_ptr <= read_ptr - 1'b1;
+                    read_ptr  <= read_ptr - 1'b1;
                     play_step <= play_step + 1'b1;
                 end
             end else begin
@@ -81,5 +82,4 @@ module note_recorder #(
             end
         end
     end
-
 endmodule
