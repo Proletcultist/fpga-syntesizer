@@ -137,11 +137,24 @@ module synth_top #(
     mode_t mode;
     logic [2:0] octave;
 
-    logic rec_clear;
-    logic rec_push;
+    function automatic logic [2:0] encode_note(input logic [6:0] btns);
+        if (btns[0]) return 3'd0; // S1 -> C
+        else if (btns[1]) return 3'd1; // S2 -> D
+        else if (btns[2]) return 3'd2; // S3 -> E
+        else if (btns[3]) return 3'd3; // S4 -> F
+        else if (btns[4]) return 3'd4; // S5 -> G
+        else if (btns[5]) return 3'd5; // S6 -> A
+        else if (btns[6]) return 3'd6; // S7 -> B
+        else return 3'd0;
+    endfunction
 
-    assign rec_clear = btn_rec; // Entering (or re-entering) Record clears buffer
-    assign rec_push  = (mode == MODE_REC) && (|s_keys_16b_rise);
+    logic live_active;
+    logic [2:0] live_note;
+    logic [2:0] rec_note;
+
+    assign live_active = |s_keys_16b;
+    assign live_note = encode_note(s_keys_16b);
+    assign rec_note = encode_note(s_keys_16b_rise);
 
     always_ff @(posedge clk) begin
         if (rst) begin
@@ -161,10 +174,12 @@ module synth_top #(
                 mode <= MODE_PLAY;
             end
 
-            if (btn_oct_down && (octave > 3'd1)) begin
-                octave <= octave - 3'd1;
-            end else if (btn_oct_up && (octave < 3'd6)) begin
-                octave <= octave + 3'd1;
+            if (mode != MODE_PLAY) begin
+                if (btn_oct_down && (octave > 3'd1)) begin
+                    octave <= octave - 3'd1;
+                end else if (btn_oct_up && (octave < 3'd6)) begin
+                    octave <= octave + 3'd1;
+                end
             end
         end
     end
@@ -172,7 +187,9 @@ module synth_top #(
     // Sequence recording/playing
     localparam int SLOT_W = $clog2(MAX_SLOTS + 1);
 
-    logic [6:0] play_btns;
+    logic play_active;
+    logic [2:0] play_note;
+    logic [2:0] play_octave;
     logic [SLOT_W-1:0] seq_count;
     logic [SLOT_W-1:0] play_step;
 
@@ -181,43 +198,33 @@ module synth_top #(
         .STEP_CYCLES (CLK_FREQ_HZ / 10 * 4), // 400 ms per note
         .GATE_CYCLES (CLK_FREQ_HZ / 100 * 32) // 320 ms on, 80 ms gap
     ) u_recorder (
-        .clk       (clk),
-        .rst       (rst),
-        .clear     (rec_clear),
-        .push      (rec_push),
-        .btn_in    (s_keys_16b_rise),
-        .play_en   (mode == MODE_PLAY),
-        .play_btns (play_btns),
-        .count     (seq_count),
-        .play_step (play_step)
+        .clk         (clk),
+        .rst         (rst),
+        .clear       (btn_rec),
+        .push        ((mode == MODE_REC) && (|s_keys_16b_rise)),
+        .note_in     (rec_note),
+        .octave_in   (octave),
+        .play_en     (mode == MODE_PLAY),
+        .play_active (play_active),
+        .play_note   (play_note),
+        .play_octave (play_octave),
+        .count       (seq_count),
+        .play_step   (play_step)
     );
 
-    // Multiplex live keys vs simulated recorded keys
-    logic [6:0] active_btns;
-    assign active_btns = (mode == MODE_PLAY) ? play_btns : s_keys_16b;
-
-    // Prioritize notes
+    // Multiplex live vs recorded note/octave
     logic [2:0] active_note;
-    always_comb begin
-        note_active = 1'b1;
-        if (active_btns[0]) active_note = 3'd0; // S1 -> C (1)
-        else if (active_btns[1]) active_note = 3'd1; // S2 -> D (2)
-        else if (active_btns[2]) active_note = 3'd2; // S3 -> E (3)
-        else if (active_btns[3]) active_note = 3'd3; // S4 -> F (4)
-        else if (active_btns[4]) active_note = 3'd4; // S5 -> G (5)
-        else if (active_btns[5]) active_note = 3'd5; // S6 -> A (6)
-        else if (active_btns[6]) active_note = 3'd6; // S7 -> B (7)
-        else begin
-            note_active = 1'b0;
-            active_note = 3'd0;
-        end
-    end
+    logic [2:0] active_octave;
+
+    assign note_active = (mode == MODE_PLAY) ? play_active : live_active;
+    assign active_note = (mode == MODE_PLAY) ? play_note : live_note;
+    assign active_octave = ((mode == MODE_PLAY) && (seq_count != '0)) ? play_octave : octave;
 
     melody_player u_melody (
         .clk_in   (clk),
         .en       (note_active),
         .note     (active_note),
-        .octave   (octave),
+        .octave   (active_octave),
         .tx_mclk  (tx_mclk),
         .tx_lrck  (tx_lrck),
         .tx_sclk  (tx_sclk),
@@ -270,7 +277,7 @@ module synth_top #(
         end else begin
             ready_8b <= 1'b0;
 
-            if (!busy_8b && (init_8b || (mode != mode_shown_8b) || (octave != oct_shown_8b))) begin
+            if (!busy_8b && (init_8b || (mode != mode_shown_8b) || (active_octave != oct_shown_8b))) begin
                 case (mode)
                     MODE_IDLE: begin
                         digits_8b[0] <= SEG_I;
@@ -301,10 +308,10 @@ module synth_top #(
                 digits_8b[4]  <= SEG_BLK;
                 digits_8b[5]  <= SEG_BLK;
                 digits_8b[6]  <= SEG_o;
-                digits_8b[7]  <= dec_to_7seg({1'b0, octave});
+                digits_8b[7]  <= dec_to_7seg({1'b0, active_octave});
 
                 mode_shown_8b <= mode;
-                oct_shown_8b  <= octave;
+                oct_shown_8b  <= active_octave;
                 init_8b       <= 1'b0;
                 ready_8b      <= 1'b1;
             end
